@@ -9,8 +9,8 @@ if (!isset($_SESSION['user_id'])) {
 
 $user_id = $_SESSION['user_id'];
 
-// Fetch user balance
-$stmt = $conn->prepare("SELECT balance FROM users WHERE id = ?");
+// Fetch user details and balance
+$stmt = $conn->prepare("SELECT email, balance FROM users WHERE id = ?");
 $stmt->bind_param("i", $user_id);
 $stmt->execute();
 $result = $stmt->get_result();
@@ -27,7 +27,7 @@ $transactions = $txns_result->fetch_all(MYSQLI_ASSOC);
 <?php
 $page_title  = "Wallet";
 // Inject Razorpay checkout SDK only on this page via the header hook
-$extra_head  = '<script src="https://checkout.razorpay.com/v1/checkout.js"></script>';
+$extra_head  = '<script id="razorpay-checkout-js" src="https://checkout.razorpay.com/v1/checkout.js"></script>';
 include "includes/header.php";
 ?>
 
@@ -226,6 +226,48 @@ include "includes/header.php";
             </div>`;
     }
 
+    /* ── Helper: load Razorpay Checkout SDK if the first page load missed it ── */
+    let razorpayCheckoutPromise = null;
+    function loadRazorpayCheckout() {
+        if (window.Razorpay) {
+            return Promise.resolve();
+        }
+
+        if (razorpayCheckoutPromise) {
+            return razorpayCheckoutPromise;
+        }
+
+        razorpayCheckoutPromise = new Promise((resolve, reject) => {
+            const existingScript = document.getElementById('razorpay-checkout-js');
+            if (existingScript && existingScript.parentNode) {
+                existingScript.parentNode.removeChild(existingScript);
+            }
+
+            const script = document.createElement('script');
+            script.id = 'razorpay-checkout-js';
+            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+            script.async = true;
+
+            script.onload = () => {
+                if (window.Razorpay) {
+                    resolve();
+                } else {
+                    razorpayCheckoutPromise = null;
+                    reject(new Error('Razorpay checkout loaded but did not initialize. Please refresh and try again.'));
+                }
+            };
+
+            script.onerror = () => {
+                razorpayCheckoutPromise = null;
+                reject(new Error('Razorpay checkout could not load. Check your internet connection or ad blocker, then try again.'));
+            };
+
+            document.head.appendChild(script);
+        });
+
+        return razorpayCheckoutPromise;
+    }
+
     /* ══════════════════════════════════════════════════════════════════
        PRODUCTION PAYMENT FLOW
        1. create_order.php  → get Razorpay order_id
@@ -238,19 +280,28 @@ include "includes/header.php";
             e.preventDefault();
 
             const amountINR = parseFloat(document.getElementById('amount').value) || 0;
+            const csrf = document.querySelector('input[name="csrf"]').value;
             if (amountINR < 1) {
                 showError('Amount must be at least \u20b91.');
                 return;
             }
 
-            setBtnLoading('Creating order\u2026');
+            setBtnLoading('Loading checkout\u2026');
             document.getElementById('message').innerHTML = '';
 
             /* ── STEP 1: Create Razorpay order on backend ───────────── */
-            fetch('../api/create_order.php', {
+            loadRazorpayCheckout()
+            .then(() => {
+                setBtnLoading('Creating order\u2026');
+
+                return fetch('../api/create_order.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'amount=' + encodeURIComponent(Math.round(amountINR))
+                body: new URLSearchParams({
+                    amount: amountINR.toFixed(2),
+                    csrf: csrf
+                })
+                });
             })
             .then(r => r.json())
             .then(orderResp => {
@@ -269,6 +320,25 @@ include "includes/header.php";
                     name:        'SMS System',
                     description: 'Wallet Recharge',
                     order_id:    orderResp.order_id,
+                    prefill: {
+                        email: <?= json_encode($user['email'] ?? '') ?>
+                    },
+                    config: {
+                        display: {
+                            blocks: {
+                                upi_only: {
+                                    name: 'Pay via UPI',
+                                    instruments: [
+                                        { method: 'upi' }
+                                    ]
+                                }
+                            },
+                            sequence: ['block.upi_only'],
+                            preferences: {
+                                show_default_blocks: true
+                            }
+                        }
+                    },
                     theme:       { color: '#6366f1' },
 
                     /* ── STEP 3: Payment success callback ───────────── */
@@ -282,7 +352,7 @@ include "includes/header.php";
                                 payment_id: paymentResponse.razorpay_payment_id,
                                 order_id:   paymentResponse.razorpay_order_id,
                                 signature:  paymentResponse.razorpay_signature,
-                                amount:     amountINR          // gross amount in INR
+                                csrf:       csrf
                             })
                         })
                         .then(r => r.json())

@@ -9,8 +9,18 @@ use Razorpay\Api\Errors\SignatureVerificationError;
 
 header("Content-Type: application/json");
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    echo json_encode(["status" => "error", "msg" => "Invalid request method"]);
+    exit;
+}
+
 if (!isset($_SESSION['user_id'])) {
     echo json_encode(["status" => "error", "msg" => "Login required"]);
+    exit;
+}
+
+if (empty($config['razorpay_key']) || empty($config['razorpay_secret'])) {
+    echo json_encode(["status" => "error", "msg" => "Razorpay keys are not configured"]);
     exit;
 }
 
@@ -18,10 +28,15 @@ $user_id    = (int) $_SESSION['user_id'];
 $payment_id = trim($_POST['payment_id'] ?? '');
 $order_id   = trim($_POST['order_id']   ?? '');
 $signature  = trim($_POST['signature']  ?? '');
-$amount     = floatval($_POST['amount'] ?? 0);
+$csrf       = (string)($_POST['csrf'] ?? '');
 
-if (!$payment_id || !$order_id || !$signature || $amount <= 0) {
+if (!$payment_id || !$order_id || !$signature) {
     echo json_encode(["status" => "error", "msg" => "Missing payment parameters"]);
+    exit;
+}
+
+if (empty($_SESSION['csrf']) || !hash_equals($_SESSION['csrf'], $csrf)) {
+    echo json_encode(["status" => "error", "msg" => "Invalid CSRF token"]);
     exit;
 }
 
@@ -48,7 +63,31 @@ try {
 }
 
 /* ===============================
-   STEP 2 — DUPLICATE CHECK
+   STEP 2 — VERIFY ORDER AMOUNT
+================================= */
+try {
+    $order = $api->order->fetch($order_id);
+    $notes = $order['notes'] ?? [];
+
+    if ((string)($notes['user_id'] ?? '') !== (string)$user_id) {
+        throw new Exception("Payment order does not belong to this user");
+    }
+
+    $amount = round((float)($notes['wallet_amount'] ?? 0), 2);
+    $gst = round((float)($notes['gst'] ?? ($amount * 0.18)), 2);
+    $total = round((float)($notes['total'] ?? ($amount + $gst)), 2);
+    $expectedPaise = (int) round($total * 100);
+
+    if ($amount <= 0 || (int)$order['amount'] !== $expectedPaise) {
+        throw new Exception("Payment order amount mismatch");
+    }
+} catch (Exception $e) {
+    echo json_encode(["status" => "error", "msg" => $e->getMessage()]);
+    exit;
+}
+
+/* ===============================
+   STEP 3 — DUPLICATE CHECK
 ================================= */
 $stmt_dup = $conn->prepare("SELECT id FROM transactions WHERE reference_id = ?");
 $stmt_dup->bind_param("s", $payment_id);
@@ -59,11 +98,8 @@ if ($stmt_dup->get_result()->num_rows > 0) {
 }
 
 /* ===============================
-   STEP 3 — ATOMIC WALLET CREDIT
+   STEP 4 — ATOMIC WALLET CREDIT
 ================================= */
-$gst   = round($amount * 0.18, 2);
-$total = $amount + $gst;
-
 $conn->begin_transaction();
 
 try {

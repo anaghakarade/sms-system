@@ -32,7 +32,6 @@ class TwoFactorProvider implements SmsProviderInterface
         $response = curl_exec($ch);
         $curlErr = curl_errno($ch);
         $curlErrorMsg = curl_error($ch);
-        curl_close($ch);
 
         if ($curlErr) {
             return SmsResult::fail($this->getName(), 'cURL Error: ' . $curlErrorMsg);

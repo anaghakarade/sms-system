@@ -76,7 +76,6 @@ while ($row = $result->fetch_assoc()) {
     curl_setopt($ch, CURLOPT_TIMEOUT, 15);
     $response = curl_exec($ch);
     $curlErr  = curl_errno($ch);
-    curl_close($ch);
 
     $success = false;
     if (!$curlErr) {

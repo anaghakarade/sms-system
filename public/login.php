@@ -164,16 +164,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <input type="password" id="password" class="form-control" placeholder="••••••••" required>
       </div>
 
-      <button id="loginBtn" class="btn btn-primary w-100 py-2">
+      <button id="loginBtn" class="btn btn-primary w-100 py-2 mb-3">
         <span id="btnText">Sign In</span>
         <span id="btnSpinner" class="spinner-border spinner-border-sm ms-2 d-none"></span>
       </button>
+
+      <div class="d-flex justify-content-between small">
+        <a href="forgot-password.php" class="text-info text-decoration-none">Forgot Password?</a>
+        <a href="register.php" class="text-info text-decoration-none">Create Account</a>
+      </div>
     </form>
 
     <div class="text-center mt-4 footer-text">
       © 2026 SMSFlow. All rights reserved.
     </div>
   </div>
+
 
 <script>
 const form = document.getElementById("loginForm");

@@ -1,0 +1,10 @@
+parameters:
+    level: 6
+    paths:
+        - src
+        - config
+        - api
+    excludePaths:
+        - vendor
+    checkMissingIterableValueType: false
+    checkGenericClassInNonGenericObjectType: false

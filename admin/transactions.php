@@ -2,65 +2,82 @@
 session_start();
 require_once __DIR__ . "/../config/db.php";
 
+use App\Repositories\UserRepository;
+use App\Repositories\TransactionRepository;
+
+// ── Auth guard ───────────────────────────────────────────────────────────────
 if (!isset($_SESSION['user_id'])) {
     header("Location: ../public/login.php");
     exit;
 }
 
-$stmt = $conn->prepare("SELECT role FROM users WHERE id = ?");
-$stmt->bind_param("i", $_SESSION['user_id']);
-$stmt->execute();
-$admin_check = $stmt->get_result()->fetch_assoc();
-
-if (!$admin_check || $admin_check['role'] !== 'admin') {
+$userRepo  = new UserRepository($conn);
+$adminUser = $userRepo->findById((int)$_SESSION['user_id']);
+if (!$adminUser || $adminUser['role'] !== 'admin') {
     header("Location: ../public/dashboard.php");
     exit;
 }
 
-$tx = $conn->query("
-SELECT t.*, u.email 
-FROM transactions t
-JOIN users u ON u.id = t.user_id
-ORDER BY t.created_at DESC
-");
+// ── Fetch all transactions via repository ─────────────────────────────────────
+$txRepo = new TransactionRepository($conn);
+$txList = $txRepo->allWithUser();
+
+$page_title = "Global Transactions";
+include "includes/header.php";
 ?>
 
-<!DOCTYPE html>
-<html>
-<head>
-<title>Admin | Transactions</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body style="background:#0f172a;color:white;">
-<div class="container py-5">
-<h3 class="mb-4">🧾 Wallet Transactions</h3>
 
-<table class="table table-dark table-bordered">
-<tr>
-<th>User</th>
-<th>Amount</th>
-<th>GST</th>
-<th>Total</th>
-<th>Date</th>
-</tr>
-
-<?php if ($tx->num_rows > 0): ?>
-  <?php while($row = $tx->fetch_assoc()): ?>
-  <tr>
-  <td><?= htmlspecialchars($row['email']) ?></td>
-  <td>₹<?= number_format($row['amount'], 2) ?></td>
-  <td>₹<?= number_format($row['gst'], 2) ?></td>
-  <td>₹<?= number_format($row['total'], 2) ?></td>
-  <td><?= $row['created_at'] ?></td>
-  </tr>
-  <?php endwhile; ?>
-<?php else: ?>
-  <tr>
-  <td colspan="5" class="text-center text-muted">No transactions found.</td>
-  </tr>
-<?php endif; ?>
-
-</table>
+<div class="data-card p-0">
+  <div class="p-4 border-bottom d-flex justify-content-between align-items-center" style="border-color: var(--border-color) !important;">
+    <h5 class="mb-0 font-weight-bold">System Transactions Log</h5>
+  </div>
+  
+  <div class="table-responsive">
+    <table class="table table-borderless mb-0">
+      <thead>
+        <tr>
+          <th>Transaction ID</th>
+          <th>User Email</th>
+          <th>Type</th>
+          <th>Amount</th>
+          <th>GST</th>
+          <th>Total</th>
+          <th>Date & Time</th>
+          <th>Reference / Payment ID</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php if (!empty($txList)): ?>
+          <?php foreach($txList as $row): ?>
+          <tr>
+            <td class="text-muted">#TXN<?= $row['id'] ?></td>
+            <td class="font-weight-bold"><?= htmlspecialchars($row['email']) ?></td>
+            <td>
+              <span class="badge <?= ($row['transaction_type'] == 'recharge') ? 'badge-success' : 'badge-warning'; ?>">
+                <?= ucfirst(htmlspecialchars($row['transaction_type'])) ?>
+              </span>
+            </td>
+            <td>₹<?= number_format($row['amount'], 2) ?></td>
+            <td>₹<?= number_format($row['gst'], 2) ?></td>
+            <td class="font-weight-bold">₹<?= number_format($row['total'], 2) ?></td>
+            <td class="text-muted"><?= date("d M Y H:i", strtotime($row['created_at'])) ?></td>
+            <td>
+              <?php if (!empty($row['reference_id'])): ?>
+                <code class="text-info" style="font-size: 0.85rem;"><?= htmlspecialchars($row['reference_id']) ?></code>
+              <?php else: ?>
+                <span class="text-muted">—</span>
+              <?php endif; ?>
+            </td>
+          </tr>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <tr>
+            <td colspan="8" class="text-center text-muted py-4">No transactions found.</td>
+          </tr>
+        <?php endif; ?>
+      </tbody>
+    </table>
+  </div>
 </div>
-</body>
-</html>
+
+<?php include "includes/footer.php"; ?>

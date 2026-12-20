@@ -6,8 +6,8 @@ require_once "../config/db.php";
 
 // 🔐 Auth guard
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'user') {
-    header("Location: login.php");
-    exit;
+  header("Location: login.php");
+  exit;
 }
 
 $user_id = (int) $_SESSION['user_id'];
@@ -19,9 +19,9 @@ $stmt->execute();
 $user = $stmt->get_result()->fetch_assoc();
 
 if (!$user) {
-    session_destroy();
-    header("Location: login.php");
-    exit;
+  session_destroy();
+  header("Location: login.php");
+  exit;
 }
 
 // -------------------- STATS (SECURE) --------------------
@@ -69,8 +69,8 @@ $labels = [];
 $data = [];
 
 while ($row = $chart_query->fetch_assoc()) {
-    $labels[] = date("D", strtotime($row['day']));
-    $data[] = $row['total'];
+  $labels[] = date("D", strtotime($row['day']));
+  $data[] = $row['total'];
 }
 ?>
 <?php
@@ -132,15 +132,16 @@ include "includes/header.php";
           <tbody>
             <?php if ($recent_sms->num_rows > 0): ?>
               <?php while ($row = $recent_sms->fetch_assoc()): ?>
-              <tr>
-                <td><?= htmlspecialchars($row['phone']) ?></td>
-                <td>
-                  <span class="badge <?= $row['status'] === 'delivered' ? 'badge-success' : 'badge-danger' ?>">
-                    <?= ucfirst($row['status']) ?>
-                  </span>
-                </td>
-                <td class="text-muted" style="font-size:0.85rem;"><?= date("d M H:i", strtotime($row['created_at'])) ?></td>
-              </tr>
+                <tr>
+                  <td><?= htmlspecialchars($row['phone']) ?></td>
+                  <td>
+                    <span class="badge <?= $row['status'] === 'delivered' ? 'badge-success' : 'badge-danger' ?>">
+                        <?= ucfirst($row['status']) ?>
+                    </span>
+                  </td>
+                  <td class="text-muted" style="font-size:0.85rem;"><?= date("d M H:i", strtotime($row['created_at'])) ?>
+                  </td>
+                </tr>
               <?php endwhile; ?>
             <?php else: ?>
               <tr>
@@ -156,42 +157,42 @@ include "includes/header.php";
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-(function() {
-  const canvas = document.getElementById('smsChart');
-  if (!canvas) return; // safeguard for SPA transitions
-  
-  // Clean up previous chart instance if it exists on this canvas
-  if (window.smsChartInstance) {
-    window.smsChartInstance.destroy();
-  }
-  
-  const ctx = canvas.getContext('2d');
-  window.smsChartInstance = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: <?= json_encode($labels) ?>,
-      datasets: [{
-        label: 'SMS Sent',
-        data: <?= json_encode($data) ?>,
-        tension: 0.4,
-        fill: true,
-        borderWidth: 2,
-        backgroundColor: 'rgba(99,102,241,0.15)',
-        borderColor: '#6366f1',
-        pointBackgroundColor: '#38bdf8'
-      }]
-    },
-    options: {
-      plugins: {
-        legend: { display: false }
-      },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
-        y: { grid: { color: 'rgba(30,41,59,0.5)' }, ticks: { color: '#94a3b8' } }
-      }
+  (function () {
+    const canvas = document.getElementById('smsChart');
+    if (!canvas) return; // safeguard for SPA transitions
+
+    // Clean up previous chart instance if it exists on this canvas
+    if (window.smsChartInstance) {
+      window.smsChartInstance.destroy();
     }
-  });
-})();
+
+    const ctx = canvas.getContext('2d');
+    window.smsChartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: <?= json_encode($labels) ?>,
+        datasets: [{
+          label: 'SMS Sent',
+          data: <?= json_encode($data) ?>,
+          tension: 0.4,
+          fill: true,
+          borderWidth: 2,
+          backgroundColor: 'rgba(99,102,241,0.15)',
+          borderColor: '#6366f1',
+          pointBackgroundColor: '#38bdf8'
+        }]
+      },
+      options: {
+        plugins: {
+          legend: { display: false }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+          y: { grid: { color: 'rgba(30,41,59,0.5)' }, ticks: { color: '#94a3b8' } }
+        }
+      }
+    });
+  })();
 </script>
 
 <?php include "includes/footer.php"; ?>

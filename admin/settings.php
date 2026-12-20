@@ -13,35 +13,35 @@ use App\Controllers\AdminController;
 
 // ── Auth guard ───────────────────────────────────────────────────────────────
 if (!isset($_SESSION['user_id'])) {
-    header("Location: ../public/login.php");
-    exit;
+  header("Location: ../public/login.php");
+  exit;
 }
 
-$userRepo  = new UserRepository($conn);
-$adminUser = $userRepo->findById((int)$_SESSION['user_id']);
+$userRepo = new UserRepository($conn);
+$adminUser = $userRepo->findById((int) $_SESSION['user_id']);
 if (!$adminUser || $adminUser['role'] !== 'admin') {
-    header("Location: ../public/dashboard.php");
-    exit;
+  header("Location: ../public/dashboard.php");
+  exit;
 }
 
-$message      = "";
+$message = "";
 $message_type = "";
 
 // ── Bootstrap AdminController ────────────────────────────────────────────────
 $transactionRepo = new TransactionRepository($conn);
-$settingsRepo    = new SettingsRepository($conn);
-$sysLogRepo      = new SystemLogRepository($conn);
-$pricingRepo     = new PricingRepository($conn);
+$settingsRepo = new SettingsRepository($conn);
+$sysLogRepo = new SystemLogRepository($conn);
+$pricingRepo = new PricingRepository($conn);
 
-$walletService  = new WalletService($conn, $userRepo, $transactionRepo, $settingsRepo, $sysLogRepo);
+$walletService = new WalletService($conn, $userRepo, $transactionRepo, $settingsRepo, $sysLogRepo);
 $pricingService = new PricingService($pricingRepo, $sysLogRepo);
-$adminCtrl      = new AdminController($walletService, $pricingService, $settingsRepo, $sysLogRepo);
+$adminCtrl = new AdminController($walletService, $pricingService, $settingsRepo, $sysLogRepo);
 
 // ── Handle settings save ──────────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $result       = $adminCtrl->handleSaveSettings((int)$_SESSION['user_id'], $_POST);
-    $message      = $result['message'];
-    $message_type = $result['success'] ? 'success' : 'danger';
+  $result = $adminCtrl->handleSaveSettings((int) $_SESSION['user_id'], $_POST);
+  $message = $result['message'];
+  $message_type = $result['success'] ? 'success' : 'danger';
 }
 
 $settings = $conn->query("SELECT * FROM settings WHERE id=1")->fetch_assoc();
@@ -67,10 +67,13 @@ include "includes/header.php";
 
           <label class="form-label">GST Percentage (%)</label>
           <div class="input-group">
-            <input type="number" step="0.01" min="0" max="100" name="gst" class="form-control" value="<?= htmlspecialchars($settings['gst_percent'] ?? '18') ?>" required>
-            <span class="input-group-text" style="background: rgba(0,0,0,0.3); border-color: var(--border-color); color: var(--text-muted);">%</span>
+            <input type="number" step="0.01" min="0" max="100" name="gst" class="form-control"
+              value="<?= htmlspecialchars($settings['gst_percent'] ?? '18') ?>" required>
+            <span class="input-group-text"
+              style="background: rgba(0,0,0,0.3); border-color: var(--border-color); color: var(--text-muted);">%</span>
           </div>
-          <small class="text-muted mt-2 d-block">This percentage will be automatically applied as tax on all wallet recharge transactions.</small>
+          <small class="text-muted mt-2 d-block">This percentage will be automatically applied as tax on all wallet
+            recharge transactions.</small>
         </div>
 
         <button type="submit" class="btn btn-primary px-5 py-2">
@@ -79,7 +82,7 @@ include "includes/header.php";
       </form>
     </div>
   </div>
-  
+
   <div class="col-lg-6">
     <div class="data-card">
       <h5 class="mb-3 font-weight-bold">System Info</h5>

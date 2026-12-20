@@ -8,25 +8,25 @@ use App\Repositories\SmsRepository;
 
 // ── Auth guard ───────────────────────────────────────────────────────────────
 if (!isset($_SESSION['user_id'])) {
-    header("Location: ../public/login.php");
-    exit;
+  header("Location: ../public/login.php");
+  exit;
 }
 
 $userRepo = new UserRepository($conn);
-$adminUser = $userRepo->findById((int)$_SESSION['user_id']);
+$adminUser = $userRepo->findById((int) $_SESSION['user_id']);
 if (!$adminUser || $adminUser['role'] !== 'admin') {
-    header("Location: ../public/dashboard.php");
-    exit;
+  header("Location: ../public/dashboard.php");
+  exit;
 }
 
 // ── Admin Stats via repositories ──────────────────────────────────────────────
 $pricingRepo = new PricingRepository($conn);
-$smsRepo     = new SmsRepository($conn);
+$smsRepo = new SmsRepository($conn);
 
-$totalUsers   = $userRepo->countUsers();
+$totalUsers = $userRepo->countUsers();
 $totalBalance = $userRepo->totalBalance();
-$totalSlabs   = count($pricingRepo->all());
-$totalSms     = $smsRepo->countSent();
+$totalSlabs = count($pricingRepo->all());
+$totalSms = $smsRepo->countSent();
 
 $page_title = "Admin Dashboard";
 include "includes/header.php";
@@ -69,7 +69,8 @@ include "includes/header.php";
   <div class="col-md-12">
     <div class="data-card">
       <h5 class="mb-4 font-weight-bold">System Status</h5>
-      <p class="text-muted">Welcome to the SMSFlow Administration dashboard. Use the sidebar to navigate to pricing rules, manage registered users, analyze global transactions, and inspect logs.</p>
+      <p class="text-muted">Welcome to the SMSFlow Administration dashboard. Use the sidebar to navigate to pricing
+        rules, manage registered users, analyze global transactions, and inspect logs.</p>
     </div>
   </div>
 </div>

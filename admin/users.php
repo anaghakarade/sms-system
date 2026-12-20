@@ -13,40 +13,40 @@ use App\Controllers\AdminController;
 
 // ── Auth guard ───────────────────────────────────────────────────────────────
 if (!isset($_SESSION['user_id'])) {
-    header("Location: ../public/login.php");
-    exit;
+  header("Location: ../public/login.php");
+  exit;
 }
 
 $userRepo = new UserRepository($conn);
-$adminUser = $userRepo->findById((int)$_SESSION['user_id']);
+$adminUser = $userRepo->findById((int) $_SESSION['user_id']);
 if (!$adminUser || $adminUser['role'] !== 'admin') {
-    header("Location: ../public/dashboard.php");
-    exit;
+  header("Location: ../public/dashboard.php");
+  exit;
 }
 
-$message      = "";
+$message = "";
 $message_type = "";
 
 // ── Bootstrap AdminController ────────────────────────────────────────────────
 $transactionRepo = new TransactionRepository($conn);
-$settingsRepo    = new SettingsRepository($conn);
-$sysLogRepo      = new SystemLogRepository($conn);
-$pricingRepo     = new PricingRepository($conn);
+$settingsRepo = new SettingsRepository($conn);
+$sysLogRepo = new SystemLogRepository($conn);
+$pricingRepo = new PricingRepository($conn);
 
-$walletService  = new WalletService($conn, $userRepo, $transactionRepo, $settingsRepo, $sysLogRepo);
+$walletService = new WalletService($conn, $userRepo, $transactionRepo, $settingsRepo, $sysLogRepo);
 $pricingService = new PricingService($pricingRepo, $sysLogRepo);
-$adminCtrl      = new AdminController($walletService, $pricingService, $settingsRepo, $sysLogRepo);
+$adminCtrl = new AdminController($walletService, $pricingService, $settingsRepo, $sysLogRepo);
 
 // ── Handle Balance Adjustment ────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adjust_balance'])) {
-    // Map form field names to what AdminController expects
-    $_POST['user_id']         = $_POST['target_user_id'] ?? 0;
-    $_POST['adjustment_type'] = $_POST['adj_type']       ?? '';
-    $_POST['note']            = $_POST['reason']         ?? '';
+  // Map form field names to what AdminController expects
+  $_POST['user_id'] = $_POST['target_user_id'] ?? 0;
+  $_POST['adjustment_type'] = $_POST['adj_type'] ?? '';
+  $_POST['note'] = $_POST['reason'] ?? '';
 
-    $result       = $adminCtrl->handleBalanceAdjust((int)$_SESSION['user_id'], $_POST);
-    $message      = $result['message'];
-    $message_type = $result['success'] ? 'success' : 'danger';
+  $result = $adminCtrl->handleBalanceAdjust((int) $_SESSION['user_id'], $_POST);
+  $message = $result['message'];
+  $message_type = $result['success'] ? 'success' : 'danger';
 }
 
 // ── Fetch users for display ───────────────────────────────────────────────────
@@ -69,10 +69,11 @@ include "includes/header.php";
 <?php endif; ?>
 
 <div class="data-card p-0">
-  <div class="p-4 border-bottom d-flex justify-content-between align-items-center" style="border-color: var(--border-color) !important;">
+  <div class="p-4 border-bottom d-flex justify-content-between align-items-center"
+    style="border-color: var(--border-color) !important;">
     <h5 class="mb-0 font-weight-bold">Registered Users</h5>
   </div>
-  
+
   <div class="table-responsive">
     <table class="table table-borderless mb-0">
       <thead>
@@ -87,27 +88,28 @@ include "includes/header.php";
       </thead>
       <tbody>
         <?php if ($stmt->num_rows > 0): ?>
-          <?php while($row = $stmt->fetch_assoc()): ?>
-          <tr>
-            <td class="text-muted">#USR<?= $row['id'] ?></td>
-            <td class="font-weight-bold"><?= htmlspecialchars($row['email']) ?></td>
-            <td>
-              <span class="badge <?= $row['role'] === 'admin' ? 'badge-admin' : 'badge-info' ?>">
-                <?= htmlspecialchars($row['role']) ?>
-              </span>
-            </td>
-            <td class="text-success font-weight-bold">₹<?= number_format($row['balance'], 2) ?></td>
-            <td><?= $row['total_sms'] ?> msgs</td>
-            <td>
-              <?php if ($row['role'] !== 'admin'): ?>
-                <button type="button" class="btn btn-primary btn-sm px-3" onclick="openBalanceModal(<?= $row['id'] ?>, '<?= htmlspecialchars($row['email']) ?>', <?= $row['balance'] ?>)">
-                  <i class="bi bi-pencil-square"></i> Adjust Balance
-                </button>
-              <?php else: ?>
-                <span class="text-muted">System Protected</span>
-              <?php endif; ?>
-            </td>
-          </tr>
+          <?php while ($row = $stmt->fetch_assoc()): ?>
+            <tr>
+              <td class="text-muted">#USR<?= $row['id'] ?></td>
+              <td class="font-weight-bold"><?= htmlspecialchars($row['email']) ?></td>
+              <td>
+                <span class="badge <?= $row['role'] === 'admin' ? 'badge-admin' : 'badge-info' ?>">
+                    <?= htmlspecialchars($row['role']) ?>
+                </span>
+              </td>
+              <td class="text-success font-weight-bold">₹<?= number_format($row['balance'], 2) ?></td>
+              <td><?= $row['total_sms'] ?> msgs</td>
+              <td>
+                  <?php if ($row['role'] !== 'admin'): ?>
+                  <button type="button" class="btn btn-primary btn-sm px-3"
+                    onclick="openBalanceModal(<?= $row['id'] ?>, '<?= htmlspecialchars($row['email']) ?>', <?= $row['balance'] ?>)">
+                    <i class="bi bi-pencil-square"></i> Adjust Balance
+                  </button>
+                  <?php else: ?>
+                  <span class="text-muted">System Protected</span>
+                  <?php endif; ?>
+              </td>
+            </tr>
           <?php endwhile; ?>
         <?php else: ?>
           <tr>
@@ -133,12 +135,12 @@ include "includes/header.php";
           <input type="hidden" name="adjust_balance" value="1">
           <input type="hidden" name="target_user_id" id="modal_user_id">
 
-          
+
           <div class="mb-3">
             <label class="form-label">User Email</label>
             <input type="text" class="form-control" id="modal_user_email" readonly>
           </div>
-          
+
           <div class="mb-3">
             <label class="form-label">Current Balance</label>
             <input type="text" class="form-control" id="modal_current_balance" readonly>
@@ -154,12 +156,14 @@ include "includes/header.php";
 
           <div class="mb-3">
             <label class="form-label">Amount (₹)</label>
-            <input type="number" step="0.01" min="0.01" class="form-control" name="amount" placeholder="Enter amount" required>
+            <input type="number" step="0.01" min="0.01" class="form-control" name="amount" placeholder="Enter amount"
+              required>
           </div>
 
           <div class="mb-3">
             <label class="form-label">Reason / Reference Description</label>
-            <input type="text" class="form-control" name="reason" placeholder="e.g. Service refund, manual adjustment" required>
+            <input type="text" class="form-control" name="reason" placeholder="e.g. Service refund, manual adjustment"
+              required>
           </div>
         </div>
         <div class="modal-footer">
@@ -172,14 +176,14 @@ include "includes/header.php";
 </div>
 
 <script>
-function openBalanceModal(userId, email, balance) {
-  document.getElementById('modal_user_id').value = userId;
-  document.getElementById('modal_user_email').value = email;
-  document.getElementById('modal_current_balance').value = "₹" + parseFloat(balance).toFixed(2);
-  
-  const balanceModal = new bootstrap.Modal(document.getElementById('balanceModal'));
-  balanceModal.show();
-}
+  function openBalanceModal(userId, email, balance) {
+    document.getElementById('modal_user_id').value = userId;
+    document.getElementById('modal_user_email').value = email;
+    document.getElementById('modal_current_balance').value = "₹" + parseFloat(balance).toFixed(2);
+
+    const balanceModal = new bootstrap.Modal(document.getElementById('balanceModal'));
+    balanceModal.show();
+  }
 </script>
 
 <?php include "includes/footer.php"; ?>
